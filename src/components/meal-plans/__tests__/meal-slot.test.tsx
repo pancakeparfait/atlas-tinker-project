@@ -1,7 +1,14 @@
 import React from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MealSlot } from '../meal-slot'
+import { useRecipe } from '@/lib/queries/recipe-queries'
 import type { PlannedMealWithRecipe } from '@/lib/queries/meal-plan-queries'
+
+jest.mock('@/lib/queries/recipe-queries', () => ({
+  useRecipe: jest.fn(),
+}))
+
+const useRecipeMock = useRecipe as jest.Mock
 
 function makeMeal(
   overrides: Partial<PlannedMealWithRecipe> = {}
@@ -26,6 +33,15 @@ function makeMeal(
 }
 
 describe('MealSlot', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    useRecipeMock.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      error: null,
+    })
+  })
+
   it('shows the meal type label when the slot is empty', () => {
     render(<MealSlot mealType="BREAKFAST" plannedMeals={[]} />)
     expect(screen.getByText('Breakfast')).toBeInTheDocument()
@@ -102,6 +118,23 @@ describe('MealSlot', () => {
   it('renders with no plannedMeals prop (undefined)', () => {
     render(<MealSlot mealType="LUNCH" />)
     expect(screen.getByText('Lunch')).toBeInTheDocument()
+  })
+
+  it('previews a recipe without opening the picker', () => {
+    const onAdd = jest.fn()
+    render(
+      <MealSlot
+        mealType="BREAKFAST"
+        plannedMeals={[makeMeal()]}
+        onAdd={onAdd}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /preview pancakes/i }))
+
+    expect(onAdd).not.toHaveBeenCalled()
+    expect(useRecipeMock).toHaveBeenCalledWith('r1')
+    expect(screen.getByText(/loading recipe details/i)).toBeInTheDocument()
   })
 
   it('calls onAdd when the slot is clicked', () => {

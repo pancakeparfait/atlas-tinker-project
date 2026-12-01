@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { MEAL_TYPE_LABELS } from '@/components/meal-plans/meal-constants'
+import { RecipePopover } from '@/components/meal-plans/recipe-popover'
 import { cn } from '@/lib/utils'
 import type { PlannedMealWithRecipe } from '@/lib/queries/meal-plan-queries'
 import { Plus, X } from 'lucide-react'
@@ -106,9 +107,16 @@ export function MealSlot({
                 <div className="flex items-start justify-between gap-1">
                   <div className="min-w-0">
                     {meal.recipe && (
-                      <span className="block font-medium text-foreground">
-                        {meal.recipe.title}
-                      </span>
+                      <RecipePopover recipe={meal.recipe}>
+                        <button
+                          type="button"
+                          aria-label={`Preview ${meal.recipe.title}`}
+                          onClick={(event) => event.stopPropagation()}
+                          className="block rounded-sm text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        >
+                          {meal.recipe.title}
+                        </button>
+                      </RecipePopover>
                     )}
                     {meal.notes && (
                       <span className="block text-xs text-muted-foreground">

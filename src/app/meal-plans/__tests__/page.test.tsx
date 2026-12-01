@@ -22,6 +22,7 @@ jest.mock('@/lib/queries/meal-plan-queries', () => ({
 
 jest.mock('@/lib/queries/recipe-queries', () => ({
   useRecipes: jest.fn(),
+  useRecipe: jest.fn(() => ({ data: undefined, isLoading: true, error: null })),
 }))
 
 // Fixed local time: Wednesday, 2026-10-21 (inside the week of Mon 2026-10-19)
