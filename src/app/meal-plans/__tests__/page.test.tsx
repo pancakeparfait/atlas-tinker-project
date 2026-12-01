@@ -125,6 +125,21 @@ const plans = [
   },
 ]
 
+const secondPlan = {
+  ...plans[0],
+  id: 'p2',
+  name: 'Week of Soup',
+  startDate: '2026-10-26',
+  endDate: '2026-11-01',
+}
+
+function selectPlan(name: string) {
+  fireEvent.keyDown(screen.getByRole('combobox', { name: /meal plan/i }), {
+    key: 'Enter',
+  })
+  fireEvent.click(screen.getByRole('option', { name }))
+}
+
 function mockQueries({
   plansData = plans,
   mealsData = [],
@@ -182,13 +197,48 @@ describe('MealPlansPage', () => {
     jest.useRealTimers()
   })
 
-  it('renders the page heading and a meal plan selector placeholder', () => {
+  it('renders the page heading and the meal plan selector', () => {
     render(<MealPlansPage />)
     expect(
       screen.getByRole('heading', { name: /meal plans/i })
     ).toBeInTheDocument()
     expect(screen.getByTestId('meal-plan-selector')).toBeInTheDocument()
     expect(screen.getByText('Week of Brunch')).toBeInTheDocument()
+  })
+
+  it('switches the calendar and meals query to the selected plan', () => {
+    mockQueries({ plansData: [plans[0], secondPlan] })
+    const { container } = render(<MealPlansPage />)
+    expect(firstVisibleDate(container)).toBe(CURRENT_WEEK_MONDAY)
+
+    selectPlan('Week of Soup')
+
+    expect(firstVisibleDate(container)).toBe('2026-10-26')
+    expect(mealsMock).toHaveBeenLastCalledWith('p2', '2026-10-26', '2026-11-22')
+    expect(
+      screen.getByRole('combobox', { name: /meal plan/i })
+    ).toHaveTextContent('Week of Soup')
+  })
+
+  it('restores each plan’s week when switching back', () => {
+    mockQueries({ plansData: [plans[0], secondPlan] })
+    const { container } = render(<MealPlansPage />)
+
+    fireEvent.click(screen.getByRole('button', { name: /next/i }))
+    expect(firstVisibleDate(container)).toBe('2026-10-26')
+
+    selectPlan('Week of Soup')
+    expect(firstVisibleDate(container)).toBe('2026-10-26')
+
+    fireEvent.click(screen.getByRole('button', { name: /next/i }))
+    expect(firstVisibleDate(container)).toBe('2026-11-02')
+
+    selectPlan('Week of Brunch')
+    expect(firstVisibleDate(container)).toBe('2026-10-26')
+
+    selectPlan('Week of Soup')
+    expect(firstVisibleDate(container)).toBe('2026-11-02')
+    expect(mealsMock).toHaveBeenLastCalledWith('p2', '2026-11-02', '2026-11-29')
   })
 
   it('loads planned meals for the active plan 4-week window', () => {
@@ -311,7 +361,7 @@ describe('MealPlansPage', () => {
     expect(screen.getByText('Leftovers night')).toBeInTheDocument()
   })
 
-  it('shows a selector placeholder when there are no meal plans', () => {
+  it('shows an empty state when there are no meal plans', () => {
     mockQueries({ plansData: [] })
     render(<MealPlansPage />)
     expect(screen.getByTestId('meal-plan-selector')).toHaveTextContent(

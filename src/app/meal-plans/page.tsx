@@ -4,6 +4,7 @@ import React, { useState } from 'react'
 import { addDays, addWeeks, format, parse, startOfWeek } from 'date-fns'
 import type { MealType } from '@prisma/client'
 import { CalendarGrid } from '@/components/meal-plans/calendar-grid'
+import { MealPlanSelector } from '@/components/meal-plans/meal-plan-selector'
 import { findSlotNoteMeal } from '@/components/meal-plans/meal-slot'
 import { WeekNavigation } from '@/components/meal-plans/week-navigation'
 import {
@@ -60,23 +61,18 @@ interface PickerTarget {
   mealType: MealType
 }
 
-interface AnchorOverride {
-  planId: string
-  week: string
-}
-
 export default function MealPlansPage(): React.JSX.Element {
-  const [anchorOverride, setAnchorOverride] =
-    useState<AnchorOverride | null>(null)
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null)
   const [planAnchors, setPlanAnchors] = useState<Record<string, string>>({})
   const [pickerTarget, setPickerTarget] = useState<PickerTarget | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const plansQuery = useMealPlans()
   const plans = plansQuery.data ?? []
-  // Placeholder selection: show the first plan until the full selector
-  // dropdown lands in issue #4.
-  const activePlan = plans[0]
+  // Fall back to the first plan while nothing is selected, and when the
+  // selected plan disappears (for example after a delete or refetch).
+  const activePlan =
+    plans.find((plan) => plan.id === selectedPlanId) ?? plans[0]
   const activePlanId = activePlan?.id ?? ''
 
   const planWeekStart = activePlan ? mondayOf(activePlan.startDate) : null
@@ -84,9 +80,7 @@ export default function MealPlansPage(): React.JSX.Element {
     setPlanAnchors((prev) => ({ ...prev, [activePlanId]: planWeekStart }))
   }
   const anchorWeekStart =
-    anchorOverride && anchorOverride.planId === activePlanId
-      ? anchorOverride.week
-      : (planAnchors[activePlanId] ?? planWeekStart ?? currentWeekStart())
+    planAnchors[activePlanId] ?? planWeekStart ?? currentWeekStart()
 
   const today = format(new Date(), DATE_FORMAT)
   const windowStart = anchorWeekStart
@@ -120,7 +114,10 @@ export default function MealPlansPage(): React.JSX.Element {
   }
 
   const setWindow = (week: string) => {
-    setAnchorOverride({ planId: activePlanId, week })
+    if (!activePlanId) return
+    // Remember the week per plan so switching plans restores where the user
+    // left off instead of resetting to the plan's start date.
+    setPlanAnchors((prev) => ({ ...prev, [activePlanId]: week }))
   }
 
   const handleAssign = async ({
@@ -258,16 +255,11 @@ export default function MealPlansPage(): React.JSX.Element {
       </div>
 
       <div className="mb-6 flex flex-wrap items-center gap-4">
-        <div
-          data-testid="meal-plan-selector"
-          aria-label="Meal plan selector"
-          className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm"
-        >
-          <span className="text-muted-foreground">Meal plan</span>
-          <span className="font-semibold">
-            {activePlan ? activePlan.name : 'No meal plans yet'}
-          </span>
-        </div>
+        <MealPlanSelector
+          plans={plans}
+          value={activePlan?.id ?? null}
+          onChange={setSelectedPlanId}
+        />
         <span className="text-sm text-muted-foreground">
           {formatRange(windowStart, windowEnd)}
         </span>
